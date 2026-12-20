@@ -33,6 +33,9 @@ body {
   height: 100%;
   background: #87b7d9;
   cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 #screen-vignette {
