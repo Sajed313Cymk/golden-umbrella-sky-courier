@@ -28,7 +28,7 @@ function project(state, worldX, altitude, ahead) {
   const horizon = VIEW.horizon - state.pitch * 2.1 + state.roll * 0.35;
   return {
     x: W / 2 + (worldX - state.x) * 430 * scale - state.roll * 2.2,
-    y: horizon + (state.altitude - altitude) * 0.34 * scale + 118 * scale,
+    y: horizon + (state.altitude - altitude) * 0.42 * scale + 205 * scale,
     scale,
     horizon,
   };
