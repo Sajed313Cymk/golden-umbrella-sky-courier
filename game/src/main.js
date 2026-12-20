@@ -114,18 +114,20 @@ function update(dt, time) {
   if (keys.has("w")) state.throttle = clamp(state.throttle + dt * 0.48, 0.18, 1);
   if (keys.has("s")) state.throttle = clamp(state.throttle - dt * 0.55, 0.12, 1);
 
-  let targetRoll = (right ? 34 : 0) - (left ? 34 : 0);
-  let targetPitch = (climb ? 17 : 0) - (descend ? 15 : 0);
+  let targetRoll = (right ? 46 : 0) - (left ? 46 : 0);
+  let targetPitch = (climb ? 20 : 0) - (descend ? 18 : 0);
   if (pointer.active) {
-    targetRoll += (pointer.x - 0.5) * 58;
-    targetPitch += (0.5 - pointer.y) * 30;
+    const steerX = clamp((pointer.x - 0.5) * 2.35, -1, 1);
+    const steerY = clamp((0.5 - pointer.y) * 2.1, -1, 1);
+    targetRoll += steerX * 52;
+    targetPitch += steerY * 24;
   }
   state.storm = stormAt(world, state.distance, state.x);
   const turbulence = state.storm * Math.sin(time * 11 + state.distance * 0.02) * 13;
-  state.roll += (clamp(targetRoll + turbulence, -48, 48) - state.roll) * Math.min(1, dt * 5.2);
-  state.pitch += (clamp(targetPitch + turbulence * 0.35, -24, 24) - state.pitch) * Math.min(1, dt * 4.4);
-  state.x = clamp(state.x + Math.sin(state.roll * Math.PI / 180) * dt * (0.72 + state.speed / 260), -1.45, 1.45);
-  state.heading = wrapHeading(state.heading + state.roll * dt * 0.34);
+  state.roll += (clamp(targetRoll + turbulence, -58, 58) - state.roll) * Math.min(1, dt * 8.5);
+  state.pitch += (clamp(targetPitch + turbulence * 0.35, -28, 28) - state.pitch) * Math.min(1, dt * 7);
+  state.x = clamp(state.x + Math.sin(state.roll * Math.PI / 180) * dt * (1.28 + state.speed / 190), -1.45, 1.45);
+  state.heading = wrapHeading(state.heading + state.roll * dt * 0.58);
 
   const flapDrag = keys.has(" ") ? 24 : 0;
   const targetSpeed = 54 + state.throttle * 132 - Math.max(0, state.pitch) * 1.15 - flapDrag;
@@ -232,16 +234,28 @@ window.addEventListener("keydown", (event) => {
   if (key === "m") reset((missionIndex + 1) % MISSIONS.length, true);
 });
 window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
-canvas.addEventListener("pointermove", (event) => {
+function updatePointer(event) {
   const rect = canvas.getBoundingClientRect();
   pointer = {
     x: clamp((event.clientX - rect.left) / rect.width, 0, 1),
     y: clamp((event.clientY - rect.top) / rect.height, 0, 1),
     active: true,
   };
+}
+canvas.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  canvas.setPointerCapture?.(event.pointerId);
+  updatePointer(event);
+  if (state.mode !== "playing") startFlight();
 });
+canvas.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "mouse" || event.buttons > 0) updatePointer(event);
+});
+canvas.addEventListener("pointerup", (event) => {
+  if (event.pointerType !== "mouse") pointer.active = false;
+});
+canvas.addEventListener("pointercancel", () => { pointer.active = false; });
 canvas.addEventListener("pointerleave", () => { pointer.active = false; });
-canvas.addEventListener("click", () => { if (state.mode !== "playing") startFlight(); });
 
 configureShot();
 
