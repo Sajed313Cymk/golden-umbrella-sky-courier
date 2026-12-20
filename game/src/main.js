@@ -14,6 +14,7 @@ let world = createWorld(missionIndex, Number(params.get("seed") || 20261220));
 let state = freshState();
 let keys = new Set();
 let pointer = { x: 0.5, y: 0.5, active: false };
+let tilt = { active: false, beta: 0, gamma: 0, baseBeta: null };
 let lastTime = performance.now();
 
 function freshState() {
@@ -57,6 +58,19 @@ function startFlight() {
   state.message = world.mission.briefing;
   state.messageTimer = 3.2;
   audio.start();
+  enableTilt();
+}
+
+async function enableTilt() {
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      const permission = await DeviceOrientationEvent.requestPermission();
+      if (permission !== "granted") return;
+    }
+    tilt.baseBeta = null;
+  } catch {
+    // Touch and keyboard controls still work if tilt permission is unavailable.
+  }
 }
 
 function finishFlight() {
@@ -121,6 +135,10 @@ function update(dt, time) {
     const steerY = clamp((0.5 - pointer.y) * 2.1, -1, 1);
     targetRoll += steerX * 52;
     targetPitch += steerY * 24;
+  }
+  if (tilt.active && tilt.baseBeta !== null) {
+    targetRoll += clamp(tilt.gamma / 26, -1, 1) * 52;
+    targetPitch += clamp((tilt.beta - tilt.baseBeta) / 21, -1, 1) * 26;
   }
   state.storm = stormAt(world, state.distance, state.x);
   const turbulence = state.storm * Math.sin(time * 11 + state.distance * 0.02) * 13;
@@ -253,6 +271,11 @@ canvas.addEventListener("pointermove", (event) => {
 });
 canvas.addEventListener("pointerup", (event) => {
   if (event.pointerType !== "mouse") pointer.active = false;
+});
+window.addEventListener("deviceorientation", (event) => {
+  if (event.beta === null || event.gamma === null) return;
+  if (tilt.baseBeta === null) tilt.baseBeta = event.beta;
+  tilt = { ...tilt, active: true, beta: event.beta, gamma: event.gamma };
 });
 canvas.addEventListener("pointercancel", () => { pointer.active = false; });
 canvas.addEventListener("pointerleave", () => { pointer.active = false; });

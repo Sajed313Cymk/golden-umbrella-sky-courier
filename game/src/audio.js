@@ -4,6 +4,9 @@ export class FlightAudio {
     this.engine = null;
     this.wind = null;
     this.master = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.nextNoteTime = 0;
   }
 
   start() {
@@ -41,6 +44,42 @@ export class FlightAudio {
     windGain.gain.value = 0.018;
     this.wind.connect(windFilter).connect(windGain).connect(this.master);
     this.wind.start();
+    this.startMusic();
+  }
+
+  tone(frequency, start, duration, type, volume) {
+    const oscillator = this.context.createOscillator();
+    const gain = this.context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(this.master);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.03);
+  }
+
+  startMusic() {
+    if (this.musicTimer || !this.context) return;
+    const bass = [110, 110, 130.81, 98, 110, 110, 164.81, 146.83];
+    const arp = [440, 523.25, 659.25, 783.99, 659.25, 523.25, 587.33, 880];
+    const stepDuration = 60 / 132 / 2;
+    this.nextNoteTime = this.context.currentTime + 0.06;
+    const schedule = () => {
+      while (this.nextNoteTime < this.context.currentTime + 0.28) {
+        const step = this.musicStep % 16;
+        const bar = Math.floor(this.musicStep / 16) % bass.length;
+        if (step % 4 === 0) this.tone(58, this.nextNoteTime, 0.16, "sine", 0.34);
+        if (step % 2 === 0) this.tone(bass[bar], this.nextNoteTime, 0.2, "triangle", 0.17);
+        if (step % 4 === 2) this.tone(196, this.nextNoteTime, 0.09, "square", 0.035);
+        this.tone(arp[(step + bar) % arp.length], this.nextNoteTime, 0.16, "sawtooth", 0.028);
+        this.musicStep += 1;
+        this.nextNoteTime += stepDuration;
+      }
+    };
+    schedule();
+    this.musicTimer = window.setInterval(schedule, 90);
   }
 
   update(speed, throttle, storm) {
